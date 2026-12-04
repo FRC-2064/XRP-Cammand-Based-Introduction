@@ -7,6 +7,7 @@ import edu.wpi.first.wpilibj.xrp.XRPGyro;
 import edu.wpi.first.wpilibj.xrp.XRPMotor;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.Constants.AutoConstants;
 import frc.robot.Constants.DriveConstants;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
@@ -30,8 +31,9 @@ public class Drivetrain extends SubsystemBase {
     public Drivetrain() {
         leftEncoder.setDistancePerPulse(DriveConstants.DISTANCE_PER_PULSE);
         rightEncoder.setDistancePerPulse(DriveConstants.DISTANCE_PER_PULSE);
+        rightEncoder.setReverseDirection(DriveConstants.RIGHT_ENCODER_REVERSED);
 
-        // Flipped motor inversions to fix reverse driving direction
+        // Positive motor output drives forward
         leftMotor.setInverted(false);
         rightMotor.setInverted(true);
 
@@ -62,17 +64,44 @@ public class Drivetrain extends SubsystemBase {
         });
     }
 
+    /**
+     * Drives straight at {@code speed} (positive = forward) using gyro heading hold.
+     * XRPGyro Z is CCW-positive, so a positive angle means the robot drifted left and needs
+     * right (CW) correction: left > right.
+     */
     public Command driveStraightCommand(double speed) {
         return runOnce(this::resetGyro)
             .andThen(run(() -> {
                 double headingError = getGyroAngleZ();
                 double turnCorrection = MathUtil.clamp(
-                    -headingError * DriveConstants.kP_GYRO_TELEOP,
+                    headingError * DriveConstants.kP_GYRO_TELEOP,
                     -DriveConstants.MAX_GYRO_CORRECTION,
                     DriveConstants.MAX_GYRO_CORRECTION
                 );
                 tankDrive(speed + turnCorrection, speed - turnCorrection);
             }))
+            .finallyDo(this::stop);
+    }
+
+    /**
+     * Turns in place by {@code targetDegrees} (positive = CCW / left, negative = CW / right)
+     * with a minimum output floor so the robot reaches tolerance without stalling.
+     */
+    public Command turnDegreesCommand(double targetDegrees) {
+        return runOnce(this::resetGyro)
+            .andThen(run(() -> {
+                double error = targetDegrees - getGyroAngleZ();
+                double magnitude = MathUtil.clamp(
+                    Math.abs(error) * AutoConstants.kP_GYRO_TURN,
+                    AutoConstants.MIN_TURN_SPEED,
+                    AutoConstants.MAX_TURN_SPEED
+                );
+                double turnOutput = Math.copySign(magnitude, error);
+                // Positive turnOutput -> left < right -> CCW (increases gyro Z)
+                tankDrive(-turnOutput, turnOutput);
+            }))
+            .until(() -> Math.abs(targetDegrees - getGyroAngleZ()) <= AutoConstants.TURN_TOLERANCE_DEGREES)
+            .withTimeout(AutoConstants.TURN_TIMEOUT_SECONDS)
             .finallyDo(this::stop);
     }
 
@@ -105,6 +134,7 @@ public class Drivetrain extends SubsystemBase {
     public void periodic() {
         SmartDashboard.putNumber("Drive/Left Inches", getLeftDistanceInches());
         SmartDashboard.putNumber("Drive/Right Inches", getRightDistanceInches());
+        SmartDashboard.putNumber("Drive/Average Inches", getAverageDistanceInches());
         SmartDashboard.putNumber("Drive/Gyro Z Deg", getGyroAngleZ());
     }
 }

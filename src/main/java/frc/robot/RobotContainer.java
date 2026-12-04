@@ -35,9 +35,9 @@ public class RobotContainer {
     // Hold R1: Spins flywheel to selected preset speed instantly and opens servo gate after delay
     driver.R1().whileTrue(shooter.fireCommand());
 
-    // Cycle speed presets using D-Pad Up / Down
-    driver.povUp().onTrue(Commands.runOnce(shooter::nextPreset, shooter));
-    driver.povDown().onTrue(Commands.runOnce(shooter::previousPreset, shooter));
+    // Cycle speed presets using D-Pad Up / Down (does not interrupt firing, works while disabled)
+    driver.povUp().onTrue(Commands.runOnce(shooter::nextPreset).ignoringDisable(true));
+    driver.povDown().onTrue(Commands.runOnce(shooter::previousPreset).ignoringDisable(true));
 
     // Intake & Arm control
     driver.L1().whileTrue(intake.intakeCommand());

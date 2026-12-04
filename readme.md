@@ -1,184 +1,86 @@
-# XRP Command-Based Project File Structure
+# XRP Command-Based Robot
 
-This document explains the organization of the XRP robot code and where different pieces of functionality are located.
+WPILib command-based Java code for an XRP robot with a tank drivetrain, servo-deployed intake, and flywheel + servo-gate shooter.
 
-## Main Robot Files
+## Running the Robot
 
-### `Main.java`
-Entry point for the robot program. This file does not need to be modified.
+1. Ensure the XRP IP address matches `HALSIMXRP_HOST` in `build.gradle` (currently `10.20.64.21`).
+2. Connect a PS4 controller on Driver Station USB port `0`.
+3. Launch simulation / XRP client:
+   ```bash
+   ./gradlew simulateJava
+   ```
+4. Enable **Teleoperated** or **Autonomous** in the WPILib Simulation GUI / Driver Station.
 
-### `Robot.java`
-Handles the different modes the robot can be in (disabled, autonomous, teleop, test). The Command Scheduler runs here. This file does not need to be modified.
+---
 
-## Configuration Files
+## Controls (PS4 Controller — Port 0)
 
-### `RobotContainer.java`
-This is where the robot is configured. It handles:
-- Creating the controller and XRP robot
-- Setting up button bindings for controller inputs
-- Defining which autonomous routines are available
-- Setting the default command that runs during teleop
+| Input | Action |
+|---|---|
+| **Left Stick Y** | Left drivetrain wheel (tank drive, forward = up) |
+| **Right Stick Y** | Right drivetrain wheel (tank drive, forward = up) |
+| **Hold Circle** | Slow mode (`40%` drive speed) |
+| **Hold Cross** | Drive straight forward (`50%` speed) with gyro heading hold |
+| **Hold L1** | Deploy intake arm (`120°`) and run intake wheels (`100%`); stows (`30°`) and stops on release |
+| **Hold Square** | Deploy intake arm only (no wheels); stows on release |
+| **Hold R1** | Fire sequence: closes gate, spins flywheel to selected preset, waits `1.5s`, then opens gate; stops flywheel & closes gate on release |
+| **D-Pad Up** | Next shooter speed preset (`60% → 70% → 80% → 90% → 100%`) — works while firing or disabled |
+| **D-Pad Down** | Previous shooter speed preset — works while firing or disabled |
 
-Edit this file when:
-- Adding new button bindings
-- Creating new autonomous options
-- Changing controller mappings
+---
 
-### `Constants.java`
-All constant values are stored here. This includes:
-- Motor and sensor port numbers
-- PID gains for gyro correction
-- Speed multipliers
-- Target distances for autonomous
-- Line following thresholds
+## Autonomous Routines
 
-Edit this file when:
-- Tuning drive speeds or behavior
-- Adjusting line following sensitivity
-- Changing autonomous distances
-- Modifying servo positions
+Select the routine from SmartDashboard under **`Auto Routine`** before enabling Autonomous:
 
-## Robot Logic
+1. **1. Drive 24 in & Shoot** *(Default)*
+   - Resets encoders & gyro.
+   - Drives straight forward `24 in` at `50%` speed (with `4.0s` safety timeout).
+   - Runs the shooter fire sequence for `3.0s` (`1.5s` spin-up + `1.5s` gate open), then stops all subsystems.
+2. **2. Intake + Turn 90° + Shoot**
+   - Resets encoders & gyro.
+   - Drives forward `24 in` at `40%` speed while deploying and running the intake; immediately stops & stows the intake when `24 in` is reached (or after `4.0s` timeout).
+   - Turns `90°` counter-clockwise (left) using the gyro (within `±3°` or `2.5s` timeout).
+   - Fires for `3.0s`, then stops all subsystems.
+3. **3. Do Nothing**
+   - No movement or subsystem actions.
 
-### `XRP.java`
-The superstructure that coordinates all subsystems. It contains:
-- State machine for drive modes (manual driving, seek and follow)
-- Tank drive, heading hold, and slow mode logic
-- Line following algorithm
-- Servo control methods
+---
 
-Edit this file when:
-- Adding new drive modes
-- Changing robot behavior
-- Adding features that use multiple subsystems
+## Hardware Port Map (`Constants.java`)
 
-## Subsystems
+| Mechanism | XRP Port / Channel | Notes |
+|---|---|---|
+| Left Drive Motor | Motor `0` | Not inverted |
+| Right Drive Motor | Motor `3` | Inverted (`true`) |
+| Left Drive Encoder | DIO `4, 5` | 60 mm wheel, 585.6 ticks/rev |
+| Right Drive Encoder | DIO `10, 11` | Toggle `RIGHT_ENCODER_REVERSED` if sign disagrees with left |
+| Intake Motor | Motor `1` | `100%` power when active |
+| Intake Arm Servo | Servo `1` (ch `4`) | Stowed: `30°`, Deployed: `120°` |
+| Shooter Flywheel | Motor `2` | Drives MOSFET on physical Motor 3 header |
+| Shooter Gate Servo | Servo `2` (ch `5`) | Closed: `70°`, Open: `130°` (live-tunable via Preferences) |
 
-### `XRPDrivetrain.java`
-Controls all driving-related hardware:
-- Left and right motors
-- Encoders for distance measurement
-- Gyroscope for rotation measurement
-- Rangefinder for distance detection
-- Reflectance sensors for line detection
+---
 
-Provides methods like `tankDrive()`, `stop()`, `resetGyro()`, and sensor getters.
+## SmartDashboard Telemetry & Live Tuning
 
-Edit this file when:
-- Adding new sensors
-- Creating new sensor access methods
-- Changing SmartDashboard outputs
+- **Drivetrain:** `Drive/Left Inches`, `Drive/Right Inches`, `Drive/Average Inches`, `Drive/Gyro Z Deg`
+- **Intake:** `Intake/Arm Deployed`, `Intake/Wheels Running`
+- **Shooter:** `Shooter/Preset Speed %`, `Shooter/Output %`, `Shooter/Flywheel On`, `Shooter/Gate Open`
+- **Preferences (live-tunable without redeploying):**
+  - `Shooter/GateOpenAngle` (default `130.0`)
+  - `Shooter/GateClosedAngle` (default `70.0`)
 
-### `Servo.java`
-Controls the servo motor. Provides:
-- Methods to set preset positions (default, position one, position two)
-- Method to set custom angles
-- Dashboard output for servo angle
+---
 
-Edit this file when:
-- Adding new preset positions
-- Changing servo angles
-- Adding complex servo movements
+## Project Structure
 
-## Commands
-
-### `DefaultAutoCommand.java`
-Autonomous routine that drives forward 20 inches with:
-- Speed ramping at the start
-- Constant speed in the middle
-- Speed ramping at the end
-- Gyro correction to drive straight
-
-Edit this file when:
-- Changing drive distance
-- Adjusting speed profile
-- Adding turns or movements
-
-### `LineFollowAutoCommand.java`
-Autonomous routine that searches for and follows a line:
-- Drives forward until a line is detected
-- Follows the line using `xrp.followLine()`
-- Runs until manually stopped
-
-Edit this file when:
-- Changing search speed
-- Adding distance or time limits
-- Modifying end conditions
-
-## Exploration Questions
-
-### Basic Questions
-
-Answer these questions by exploring the code:
-
-1. How would you adjust the home position of the servo?
-   - Hint: `Constants.java`, servo positions
-
-2. What constant would you change to make slow mode slower?
-   - Hint: `DriveConstants` section
-
-3. Where is the code that determines if the robot is too close to a wall?
-   - Hint: Find where `SAFETY_DISTANCE_INCHES` is used
-
-4. How would you add a new button binding for the Options button?
-   - Hint: Look at existing button bindings in `RobotContainer.java`
-
-5. What would you change to make the line following turn harder?
-   - Hint: `LINE_FOLLOW_TURN_GAIN`
-
-6. Where is the logic that makes the robot scan left and right for a line?
-   - Hint: `executeSeekAndFollow()` in `XRP.java`
-
-7. How far does the robot scan when looking for a line?
-   - Hint: `SCAN_ANGLE_DEGREES`
-
-8. What percentage of the autonomous path is used to ramp up to full speed?
-   - Hint: `RAMP_UP_PERCENT`
-
-9. Which subsystem handles the reflectance sensors?
-   - Hint: Check which subsystem creates the sensor objects
-
-10. What happens when you press and hold the Square button?
-    - Hint: Button bindings in `RobotContainer.java`
-
-### Intermediate Questions
-
-These questions require writing code:
-
-1. How would you add a method to slowly move the servo from one angle to another over time?
-   - Hint: Add a method in `Servo.java` that takes a target angle and speed parameter. You'll need to track the current position and increment it each periodic cycle.
-
-2. How would you create an autonomous command that drives forward until the rangefinder detects a wall?
-   - Hint: Create a new command in the `commands` folder that extends `Command`. Use `xrp.getDrivetrain().getRangefinderDistance()` in the `isFinished()` method.
-
-3. How would you add a third preset servo position that can be activated with the Triangle button?
-   - Hint: Add a new constant in `ServoConstants`, create a new method in `Servo.java`, then modify the Triangle button binding in `RobotContainer.java`.
-
-4. How would you make the robot drive in a square pattern for autonomous?
-   - Hint: Create a new command that uses a state machine to track which side of the square you're on. Use `SequentialCommandGroup` or handle states manually.
-
-5. How would you add a feature that uses the rangefinder to maintain a constant distance from a wall while driving?
-   - Hint: Add a new drive state in `XRP.java`. Use a PID controller to adjust turn correction based on the rangefinder distance.
-
-6. How would you create a command that makes the servo sweep back and forth continuously?
-   - Hint: Create a new command that tracks sweep direction and target angle. Switch directions when limits are reached.
-
-7. How would you add SmartDashboard buttons to manually select which drive state the robot is in?
-   - Hint: Use `SmartDashboard.putData()` to add buttons that run InstantCommands to call `xrp.setDriveState()`.
-
-8. How would you make the line following stop after traveling a certain distance?
-   - Hint: Modify `LineFollowAutoCommand.java` to track distance using `xrp.getDrivetrain().getAverageDistanceInch()` and return true in `isFinished()` when the target is reached.
-
-9. How would you add a method to XRPDrivetrain that returns true if either reflectance sensor sees a line?
-   - Hint: Add a public method called `isLineDetected()` that checks if either sensor value is above the threshold.
-
-10. How would you create an autonomous that drives until it finds a line, then turns 90 degrees?
-    - Hint: Use a `SequentialCommandGroup` with your line-finding command followed by a turn command. The turn command would use the gyro to rotate a specific number of degrees.
-
-## Development Tips
-
-- Make one change at a time and test it
-- Define numbers as constants instead of hardcoding them
-- Add comments when writing new code
-- Test in simulation using `./gradlew simulateJava`
-- Commit changes to git regularly
+- `src/main/java/frc/robot/Main.java` — Program entry point.
+- `src/main/java/frc/robot/Robot.java` — TimedRobot lifecycle; runs `CommandScheduler` and stops subsystems on disable.
+- `src/main/java/frc/robot/RobotContainer.java` — Subsystem wiring, PS4 button bindings, and autonomous chooser.
+- `src/main/java/frc/robot/Constants.java` — All ports, angles, speeds, gains, and timeouts (`OperatorConstants`, `DriveConstants`, `AutoConstants`, `IntakeConstants`, `ShooterConstants`).
+- `src/main/java/frc/robot/subsystems/Drivetrain.java` — Tank drive, gyro drive-straight, gyro turn-to-angle, encoders, and gyro telemetry.
+- `src/main/java/frc/robot/subsystems/Intake.java` — Intake wheels and arm servo control + telemetry.
+- `src/main/java/frc/robot/subsystems/Shooter.java` — Flywheel, gate servo, speed presets, and fire sequence + telemetry.
+- `src/main/java/frc/robot/commands/Autonomous.java` — Configurable autonomous command group.

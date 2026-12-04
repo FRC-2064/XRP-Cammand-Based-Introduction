@@ -9,7 +9,6 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants.ShooterConstants;
-import java.util.Set;
 
 public class Shooter extends SubsystemBase {
 
@@ -41,7 +40,7 @@ public class Shooter extends SubsystemBase {
                     closeGate();
                     flywheelEnabled = true;
                 }),
-                Commands.defer(() -> Commands.waitSeconds(getSpinUpSeconds()), Set.of()),
+                Commands.waitSeconds(Math.max(0.0, ShooterConstants.SPIN_UP_SECONDS)),
                 runOnce(this::openGate),
                 Commands.idle(this))
             .finallyDo((interrupted) -> stop());
@@ -78,10 +77,6 @@ public class Shooter extends SubsystemBase {
 
     private void setGateAngle(double degrees) {
         gate.setAngle(MathUtil.clamp(degrees, ShooterConstants.GATE_MIN_ANGLE, ShooterConstants.GATE_MAX_ANGLE));
-    }
-
-    private double getSpinUpSeconds() {
-        return Math.max(0.0, ShooterConstants.SPIN_UP_SECONDS);
     }
 
     @Override
